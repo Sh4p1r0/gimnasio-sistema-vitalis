@@ -5,7 +5,7 @@ La guía general del proyecto (backend y frontend) está en el `README.md` de la
 Backend del proyecto "Sistema de información web para la gestión de un gimnasio" (curso Gestión de proyectos, UTP).
 Cubre los requisitos funcionales RF01 a RF08 definidos en el APF1.
 
-**Tecnologías:** Node.js 22 o superior, Express, SQLite (better-sqlite3), JWT y bcrypt.
+**Tecnologías:** Node.js 24 LTS (o 22 con `node:sqlite`), Express, SQLite con `node:sqlite` (sin dependencias nativas), JWT y bcrypt.
 
 ## Cómo ejecutarlo
 
@@ -19,7 +19,7 @@ npm test            # 9 pruebas automáticas
 La base de datos se crea sola en `data/gimnasio.db`. Para usar otra ruta o puerto:
 `DB_FILE=/ruta/mi.db PORT=4000 npm start`. En producción define también `JWT_SECRET`.
 
-Si `npm install` falla al compilar `better-sqlite3` (por ejemplo en Arch Linux), instala las herramientas de compilación: `sudo pacman -S base-devel python`.
+No se requieren herramientas de compilación C++ ni Python: `node:sqlite` es parte de Node. Si usás una versión muy antigua, actualizá a Node 24 LTS.
 
 ## Usuarios de prueba
 

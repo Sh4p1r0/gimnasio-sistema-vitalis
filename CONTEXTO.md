@@ -19,7 +19,7 @@ La base original fue provista por Claude. Esta versión mantiene la misma arquit
 | Frontend | Angular 21 (standalone components, signals, templates inline) |
 | Estilos | CSS propio con variables de tema claro/oscuro (sin Tailwind) |
 | Backend | Node.js + Express 5 |
-| Base de datos | SQLite con `better-sqlite3` |
+| Base de datos | SQLite con `node:sqlite` (integrado en Node) |
 | Autenticación | JWT + bcryptjs |
 | QR de socios | `qrcode` (genera el QR del carné) |
 | Escáner QR | `html5-qrcode` (cámara del dispositivo) |
@@ -81,7 +81,7 @@ gimnasio-sistema/
 │   ├── data/                  # BD SQLite
 │   ├── public/                # frontend compilado (Angular)
 │   ├── src/
-│   │   ├── routes/            # auth, socios, planes, membresias, pagos, asistencias, reportes, avisos, usuarios
+│   │   ├── routes/            # auth, socios, planes, membresías, pagos, asistencias, reportes, avisos, usuarios, portal-clases
 │   │   ├── middleware/        # autenticación y roles
 │   │   ├── app.js             # Express app
 │   │   ├── server.js          # arranque
@@ -97,7 +97,7 @@ gimnasio-sistema/
 │       ├── pages/             # dashboard, socios, socio-detalle, asistencia, clases, recepcion,
 │       │                      # pagos, planes, reportes, usuarios, login
 │       └── shared/            # icono, iconos, modal, pago-modal, avatar, pipes, utils
-├── README.md                  # README original
+├── README.md                  # README actualizado
 └── CONTEXTO.md                # este documento
 ```
 
@@ -130,7 +130,7 @@ El menú lateral se filtra según el rol (`layout/shell.ts`).
 - **Recepción**: pantalla dedicada de entrada, campo con autofocus, resultado verde/rojo grande, lista de asistencias del día.
 - **Pagos**: cobro de membresías pendientes, historial con rango de fechas, exportar CSV, descargar PDF.
 - **Planes**: alta y edición de planes (duración y precio).
-- **Clases y reservas**: horario semanal por fecha, dos salas, clases de hasta 20 personas, administración del horario, reserva con DNI + código del carné, validación de membresía vigente, consulta de cupos y cancelación hasta 2 horas antes. La pantalla Angular está en `pages/clases.ts`; `backend/public/clases.html` mantiene el acceso en el frontend compilado; el portal público del socio es `backend/public/portal-clases.html` (`/portal-clases`).
+- **Clases y reservas**: horario semanal por fecha, dos salas, clases de hasta 20 personas, administración del horario, reserva con DNI + código del carné, validación de membresía vigente, consulta de cupos y cancelación hasta 2 horas antes. La pantalla Angular de gestión está en `pages/clases.ts` y el portal público del socio en `pages/portal-socio.ts`; se sirven en `/clases` y `/portal-clases`, incluido el backend compilado.
 - **Reportes**: socios activos, vencimientos (por vencer y vencidos), ingresos por día/mes, avisos de vencimiento, exportar CSV/PDF.
 - **Usuarios**: alta, edición, activación/desactivación.
 - **Login**: autenticación, tema claro/oscuro recordado.
