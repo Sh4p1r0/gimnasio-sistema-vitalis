@@ -1,0 +1,271 @@
+<div class="portal-socio">
+  <header class="portal-topbar">
+    <div class="portal-marca">
+      <span class="portal-logo"><app-icono nombre="dumbbell" /></span
+      ><span><strong>VITALIS FITNESS</strong><small>Portal del socio</small></span>
+    </div>
+    <nav>
+      <button aria-label="Mis reservas" class="portal-regresar" (click)="consulta.set(true)">
+        <app-icono nombre="ticket" [tamano]="17" />Mis reservas
+      </button>
+      <a class="portal-regresar" routerLink="/login" aria-label="Sistema principal"
+        ><app-icono nombre="log-out" [tamano]="17"
+      /></a>
+    </nav>
+  </header>
+  <main>
+    <div class="cab">
+      <div>
+        <span class="portal-eyebrow">CLASES PRESENCIALES</span>
+        <h1>Reserva tu próxima clase</h1>
+      </div>
+      <select aria-label="Filtrar por clase" [(ngModel)]="filtro">
+        <option value="">Todas las clases</option>
+        @for (nombre of nombres(); track nombre) {
+          <option [value]="nombre">{{ nombre }}</option>
+        }
+      </select>
+    </div>
+    <div class="herramientas">
+      <div class="rango">
+        <button class="btn btn-sm" (click)="mover(-7)" aria-label="Semana anterior">
+          <app-icono nombre="arrow-left" [tamano]="16" />
+        </button>
+        <b>{{ fechaLabel(desde).split(', ').pop() }} – {{ fechaLabel(hasta).split(', ').pop() }}</b>
+        <button class="btn btn-sm" (click)="mover(7)" aria-label="Semana siguiente">
+          <app-icono class="invertir" nombre="arrow-left" [tamano]="16" />
+        </button>
+        <button class="btn btn-sm" (click)="mover(0)">Hoy</button>
+        <button class="btn btn-sm" (click)="cargar()" aria-label="Actualizar">
+          <app-icono nombre="refresh-cw" [tamano]="15" />
+        </button>
+      </div>
+      <input
+        class="inicio"
+        type="date"
+        aria-label="Fecha de inicio"
+        [ngModel]="desde"
+        (ngModelChange)="ir($event)"
+      />
+      <div class="leyenda">
+        <span>Disponible</span><span class="propia">Reservada</span
+        ><span class="lleno">Completa</span><span class="curso">En curso</span>
+      </div>
+    </div>
+    <div class="semana" role="group" aria-label="Días de la semana">
+      @for (d of dias(); track d.fecha) {
+        <button
+          [class.hoy]="d.fecha === hoy()"
+          [attr.aria-pressed]="dia() === d.fecha"
+          (click)="dia.set(d.fecha)"
+        >
+          {{ d.nombre }} <b>{{ d.fecha.slice(-2) }}</b>
+        </button>
+      }
+    </div>
+    @if (cargando()) {
+      <p class="vacio" role="status">Cargando clases…</p>
+    } @else if (fallo()) {
+      <div class="vacio" role="alert">
+        No se pudo cargar el horario.<button class="btn" (click)="cargar()">Reintentar</button>
+      </div>
+    } @else {
+      <div class="semana columnas">
+        @for (d of dias(); track d.fecha) {
+          <section [class.elegido]="dia() === d.fecha" [attr.aria-label]="fechaLabel(d.fecha)">
+            @for (c of d.clases; track c.id) {
+              @let reserva = mia(c);
+              <article
+                [class.completa]="c.llena"
+                [class.iniciada]="yaComenzo(c)"
+                [class.pasada]="termino(c)"
+                [class.reservada]="reserva"
+              >
+                <h2>{{ c.nombre }}</h2>
+                <div class="detalle">
+                  <strong>{{ c.hora }}</strong> <small>{{ c.duracion_min }} min</small>
+                  <p>{{ c.instructor || 'Por asignar' }}</p>
+                  <div class="aforo">
+                    {{ c.sala }}
+                    <span
+                      ><app-icono nombre="users" [tamano]="14" />{{ c.reservados }}/{{
+                        c.cupo
+                      }}</span
+                    >
+                  </div>
+                  <div class="clase-progreso"><span [style.width.%]="porcentaje(c)"></span></div>
+                  @if (termino(c)) {
+                    <b class="estado">Finalizada</b>
+                  } @else if (yaComenzo(c)) {
+                    <b class="estado curso">En curso</b>
+                  } @else if (reserva) {
+                    <button class="btn btn-sm propia" (click)="consulta.set(true)">
+                      Lugar {{ reserva.lugar }} · Ver
+                    </button>
+                  } @else if (c.llena) {
+                    <b class="estado lleno">Completa</b>
+                  } @else {
+                    <button class="btn btn-sm elegir" (click)="abrirReserva(c)">
+                      Elegir lugar
+                    </button>
+                  }
+                </div>
+              </article>
+            } @empty {
+              <div class="sin">Sin clases</div>
+            }
+          </section>
+        }
+      </div>
+    }
+  </main>
+</div>
+@if (consulta()) {
+  <app-modal titulo="Mis reservas" (cerrar)="consulta.set(false)">
+    <div class="mis-reservas-form">
+      <label
+        >DNI<input
+          name="dniConsulta"
+          [(ngModel)]="dniConsulta"
+          (ngModelChange)="limpiar()"
+          maxlength="8"
+          inputmode="numeric"
+          placeholder="8 dígitos"
+      /></label>
+      <label
+        >Código de carné<input
+          name="codigoConsulta"
+          [(ngModel)]="codigoConsulta"
+          (ngModelChange)="limpiar()"
+          placeholder="Ej. SOC-000001"
+      /></label>
+      <button
+        class="btn btn-primary"
+        type="button"
+        (click)="consultarMisReservas()"
+        [disabled]="consultando()"
+      >
+        <app-icono nombre="search" [tamano]="16" />{{
+          consultando() ? 'Consultando…' : 'Consultar'
+        }}
+      </button>
+    </div>
+    @if (consultoReservas()) {
+      <div class="tabla-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Clase</th>
+              <th>Fecha</th>
+              <th>Hora</th>
+              <th>Sala</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of misReservas(); track r.reserva_id) {
+              <tr>
+                <td>{{ r.nombre }}</td>
+                <td>{{ fechaLabel(r.fecha) }}</td>
+                <td>{{ r.hora }}</td>
+                <td>{{ r.sala }} · Lugar {{ r.lugar }}</td>
+                <td>
+                  @if (r.puede_cancelar) {
+                    <button class="btn btn-sm btn-peligro" type="button" (click)="cancelar(r)">
+                      Cancelar
+                    </button>
+                  } @else {
+                    <span class="badge gris">Fuera de plazo</span>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="vacio">No tienes reservas futuras.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    <p class="clases-ayuda">
+      Para liberar tu lugar a tiempo, cancela como mínimo dos horas antes del inicio de la clase.
+      Debes tener una membresía vigente y pagada para reservar.
+    </p>
+    <button class="btn btn-sm" (click)="limpiar(); dniConsulta = ''; codigoConsulta = ''">
+      Borrar mis datos
+    </button></app-modal
+  >
+}
+@if (modalReserva() ? claseSeleccionada() : null; as c) {
+  <app-modal [titulo]="c.nombre + ' · ' + c.hora" (cerrar)="cerrar()">
+    <p class="muted">{{ fechaLabel(c.fecha) }} · {{ c.sala }} · {{ c.duracion_min }} min</p>
+    <h2 class="elige">
+      Elige tu lugar <small>{{ filas(c) ? 'Filas' : 'Media luna' }}</small>
+    </h2>
+    <div class="plano" role="group" aria-label="Lugares de la sala">
+      <div class="coach">
+        <app-icono nombre="user-round" [tamano]="17" />{{ c.instructor || 'Entrenador' }}
+      </div>
+      @for (fila of plano(c); track $index) {
+        <div class="asientos" [class.curva]="!filas(c)" [style.width.%]="fila.ancho">
+          @for (p of fila.puestos; track p.n) {
+            <button
+              [style.margin-top.px]="p.y"
+              [disabled]="c.ocupados?.includes(p.n) || reservando()"
+              [attr.aria-pressed]="lugar() === p.n"
+              [attr.aria-label]="'Lugar ' + p.n + (c.ocupados?.includes(p.n) ? ', ocupado' : '')"
+              (click)="lugar.set(p.n)"
+            >
+              {{ p.n }}
+            </button>
+          }
+        </div>
+      }
+    </div>
+    <div class="leyenda clave">
+      <span>Libre</span><span class="curso">Tu elección</span><span class="ocupado">Ocupado</span>
+    </div>
+    <form (ngSubmit)="reservar()">
+      <div class="form-grid">
+        <label
+          >DNI<input
+            name="dniReserva"
+            [(ngModel)]="formReserva.dni"
+            required
+            maxlength="8"
+            pattern="[0-9]{8}"
+            inputmode="numeric"
+            placeholder="8 dígitos"
+        /></label>
+        <label
+          >Código de carné<input
+            name="codigoReserva"
+            [(ngModel)]="formReserva.codigo"
+            required
+            placeholder="SOC-000001"
+        /></label>
+      </div>
+      <p class="clases-ayuda">
+        Necesitas una membresía vigente y pagada. Puedes cancelar hasta dos horas antes.
+      </p>
+      <div class="acciones">
+        <button type="button" class="btn" (click)="cerrar()" [disabled]="reservando()">
+          Volver
+        </button>
+        <button
+          class="btn btn-primary"
+          [disabled]="!lugar() || reservando() || cargando() || yaComenzo(c)"
+        >
+          {{
+            reservando()
+              ? 'Confirmando…'
+              : lugar()
+                ? 'Confirmar lugar ' + lugar()
+                : 'Selecciona un lugar'
+          }}
+        </button>
+      </div>
+    </form>
+  </app-modal>
+}

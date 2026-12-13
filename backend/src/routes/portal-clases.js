@@ -1,3 +1,4 @@
+const { asignarLugar } = require('../lugares');
 const { Router } = require('express');
 const { err, hoy, requerido, validarDni, validarFecha, ahora } = require('../util');
 const horaFecha = (fecha, hora) => new Date(`${fecha}T${hora}:00-05:00`);
@@ -9,9 +10,12 @@ function textoLima(dt) {
 
 function listar(db, desde, hasta) {
   const rows = db.prepare(`SELECT c.*,
-    (SELECT COUNT(*) FROM reservas_clases r WHERE r.clase_id=c.id AND r.estado='reservada') AS reservados
+    (SELECT json_group_array(r.lugar) FROM reservas_clases r WHERE r.clase_id=c.id AND r.estado='reservada') AS lugares
     FROM clases_grupales c WHERE c.activa=1 AND c.fecha BETWEEN ? AND ? ORDER BY c.fecha,c.hora,c.sala`).all(desde,hasta);
-  return rows.map(c=>({...c,cupos_disponibles:Math.max(0,c.cupo-c.reservados),llena:c.reservados>=c.cupo}));
+  return rows.map(({lugares, ...c}) => {
+    const ocupados = JSON.parse(lugares);
+    return {...c, ocupados, reservados: ocupados.length, cupos_disponibles: c.cupo - ocupados.length, llena: ocupados.length >= c.cupo};
+  });
 }
 function credenciales(db, b) {
   requerido(b,['dni','codigo']); validarDni(b.dni);
@@ -43,29 +47,28 @@ module.exports = (db) => {
     const create=db.transaction(()=>{
       const exists=db.prepare('SELECT id,estado FROM reservas_clases WHERE clase_id=? AND socio_id=?').get(clase.id,socio.id);
       if(exists?.estado==='reservada')throw err(409,'Ya tienes una reserva para esta clase.');
-      const count=db.prepare("SELECT COUNT(*) n FROM reservas_clases WHERE clase_id=? AND estado='reservada'").get(clase.id).n;
-      if(count>=clase.cupo)throw err(409,'La clase ya está llena.');
+      const lugar = asignarLugar(db, clase.id, req.body.lugar);
       const start=horaFecha(clase.fecha,clase.hora).getTime(),end=start+Number(clase.duracion_min)*60000;
       const other=db.prepare(`SELECT c.fecha,c.hora,c.duracion_min FROM reservas_clases r JOIN clases_grupales c ON c.id=r.clase_id
         WHERE r.socio_id=? AND r.estado='reservada' AND c.fecha=? AND c.id<>?`).all(socio.id,clase.fecha,clase.id);
       if(other.some(o=>{const a=horaFecha(o.fecha,o.hora).getTime(),z=a+Number(o.duracion_min)*60000;return start<z&&a<end;}))throw err(409,'Ya tienes otra clase reservada en ese horario.');
       let reservaId;
-      if(exists){db.prepare("UPDATE reservas_clases SET estado='reservada',creado_en=? WHERE id=?").run(ahora(),exists.id);reservaId=exists.id;}
-      else reservaId=db.prepare("INSERT INTO reservas_clases (clase_id,socio_id,estado,creado_en) VALUES (?,?,'reservada',?)").run(clase.id,socio.id,ahora()).lastInsertRowid;
+      if(exists){db.prepare("UPDATE reservas_clases SET estado='reservada', lugar=?, creado_en=? WHERE id=?").run(lugar, ahora(),exists.id);reservaId=exists.id;}
+      else reservaId=db.prepare("INSERT INTO reservas_clases (clase_id,socio_id,estado,lugar,creado_en) VALUES (?,?,'reservada',?,?)").run(clase.id, socio.id, lugar, ahora()).lastInsertRowid;
       const programado=textoLima(new Date(horaFecha(clase.fecha,clase.hora).getTime()-60*60*1000));
       const mensaje=`Recuerda tu clase ${clase.nombre} a las ${clase.hora} en ${clase.sala}.`;
       db.prepare(`INSERT INTO recordatorios_clase (reserva_id,socio_id,clase_id,programado_para,mensaje,estado,creado_en)
         VALUES (?,?,?,?,?,'simulado',?) ON CONFLICT(reserva_id) DO UPDATE SET programado_para=excluded.programado_para,mensaje=excluded.mensaje,estado='simulado',creado_en=excluded.creado_en`)
         .run(reservaId,socio.id,clase.id,programado,mensaje,ahora());
-      return {id:reservaId,programado};
+      return { id: reservaId, lugar,programado};
     });
     const resultado=create.immediate();
-    res.status(201).json({mensaje:'Reserva confirmada. El recordatorio quedó registrado como simulación.',reserva_id:Number(resultado.id),clase:clase.nombre,fecha:clase.fecha,hora:clase.hora,recordatorio:{programado_para:resultado.programado,estado:'simulado'}});
+    res.status(201).json({lugar: resultado.lugar, mensaje: "Reserva confirmada. Lugar " + resultado.lugar + ".",reserva_id:Number(resultado.id),clase:clase.nombre,fecha:clase.fecha,hora:clase.hora,recordatorio:{programado_para:resultado.programado,estado:'simulado'}});
   });
 
   r.get('/mis-reservas',(req,res)=>{
     const socio=credenciales(db,req.query);
-    const rows=db.prepare(`SELECT r.id AS reserva_id,c.id AS clase_id,c.nombre,c.tipo,c.fecha,c.hora,c.duracion_min,c.sala,c.instructor
+    const rows=db.prepare(`SELECT r.id AS reserva_id, r.lugar,c.id AS clase_id,c.nombre,c.tipo,c.fecha,c.hora,c.duracion_min,c.sala,c.instructor
       FROM reservas_clases r JOIN clases_grupales c ON c.id=r.clase_id
       WHERE r.socio_id=? AND r.estado='reservada' AND c.fecha>=? ORDER BY c.fecha,c.hora`).all(socio.id,hoy()).filter(f=>horaFecha(f.fecha,f.hora).getTime()>Date.now());
     res.json(rows.map(f=>({...f,puede_cancelar:horaFecha(f.fecha,f.hora).getTime()-Date.now()>=2*60*60*1000})));

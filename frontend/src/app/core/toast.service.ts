@@ -9,7 +9,7 @@ export class ToastService {
 
   ok(texto: string) { this.mostrar(texto, 'ok'); }
   error(e: unknown) {
-    const msg = (e as { error?: { error?: string } })?.error?.error;
+    const msg = typeof e === "string" ? e : (e as { error?: { error?: string } })?.error?.error;
     this.mostrar(msg ?? 'No se pudo conectar con el servidor. Verifica que la API esté encendida.', 'error');
   }
   private mostrar(texto: string, tipo: 'ok' | 'error') {

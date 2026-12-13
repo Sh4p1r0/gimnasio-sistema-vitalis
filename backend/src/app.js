@@ -27,13 +27,9 @@ function crearApp(db) {
   app.use('/api/portal-clases', require('./routes/portal-clases')(db));
   app.use('/api/clases', autenticar, todos, require('./routes/clases')(db));
 
-  // En desarrollo, ng serve controla las rutas Angular (incluido /portal-clases).
-  // En el modo de un solo servidor se mantienen las páginas HTML de compatibilidad.
   const publica = path.join(__dirname, '..', 'public');
-  const portalClases = path.join(publica, 'clases.html');
-  if (fs.existsSync(portalClases)) app.get(['/clases', '/clases-portal'], (_req, res) => res.sendFile(portalClases));
-  const portalSocios = path.join(publica, 'portal-clases.html');
-  if (fs.existsSync(portalSocios)) app.get('/portal-clases', (_req, res) => res.sendFile(portalSocios));
+  app.get(['/clases.html', '/clases-portal'], (_req, res) => res.redirect('/clases'));
+  app.get('/portal-clases.html', (_req, res) => res.redirect('/portal-clases'));
   if (fs.existsSync(path.join(publica, 'index.html'))) {
     app.use(express.static(publica));
     app.use((req, res, next) => (req.method === 'GET' && !req.path.startsWith('/api') ? res.sendFile(path.join(publica, 'index.html')) : next()));

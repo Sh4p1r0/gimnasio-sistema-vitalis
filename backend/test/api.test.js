@@ -204,8 +204,24 @@ test('clases grupales: horario, cupos, reserva con membresía y cancelación', a
   assert.equal(cancelada.estado, 200);
   const despues = await pedir('GET', `/portal-clases/mis-reservas?dni=${socio.dni}&codigo=${socio.codigo}`);
   assert.equal(despues.cuerpo.length, 0);
+  assert.equal(propias.cuerpo[0].lugar, 1);
   assert.equal(db.prepare("SELECT estado FROM recordatorios_clase WHERE reserva_id = ?").get(reserva.cuerpo.reserva_id).estado, 'cancelado');
   assert.equal((await pedir('GET', `/clases?desde=${fecha}&hasta=${fecha}`, null, 'admin')).cuerpo.find((c) => c.id === clase.cuerpo.id).cupos_disponibles, 1);
+  const id = clase.cuerpo.id;
+  const ruta = '/portal-clases/' + id + '/reservas';
+  const a = {dni:socio.dni, codigo:socio.codigo, lugar:3};
+  const b = {dni:otroSocio.dni, codigo:otroSocio.codigo, lugar:3};
+  assert.equal((await pedir('POST', ruta, a)).estado, 400);
+  assert.equal((await pedir('PUT','/clases/'+id,{cupo:4},'admin')).estado,200);
+  assert.equal((await pedir('POST', ruta, a)).cuerpo.lugar, 3);
+  assert.equal((await pedir('POST', ruta, b)).estado,409);
+  assert.equal((await pedir('PUT','/clases/'+id,{cupo:2},'admin')).estado,409);
+  const mapa = await pedir('GET','/portal-clases?desde='+fecha+'&hasta='+fecha);
+  assert.deepEqual(mapa.cuerpo.find(c=>c.id===id).ocupados,[3]);
+  assert.equal((await pedir('POST','/clases/'+id+'/reservas',{dni:b.dni,codigo:b.codigo},'recepcion')).cuerpo.lugar,1);
+  assert.equal((await pedir('POST','/clases/'+id+'/cancelar',b,'recepcion')).estado,200);
+  assert.equal((await pedir('POST','/portal-clases/'+id+'/cancelar',a)).estado,200);
+  assert.equal((await pedir('POST',ruta,b)).cuerpo.lugar,3);
 });
 
 test('errores: ruta inexistente y JSON inválido', async () => {

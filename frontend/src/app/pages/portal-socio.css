@@ -1,0 +1,346 @@
+main {
+  width: min(1450px, 96%);
+  margin: 26px auto;
+  padding-bottom: 50px;
+}
+.portal-topbar {
+  padding-inline: max(2%, (100vw - 1450px)/2);
+}
+nav,
+.cab,
+.herramientas,
+.rango,
+.leyenda,
+.aforo,
+.aforo span,
+.coach,
+.asientos,
+.leyenda span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.portal-regresar {
+  background: transparent;
+  cursor: pointer;
+}
+.cab,
+.herramientas,
+.aforo {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.cab select {
+  width: 210px;
+  border-color: var(--muted);
+  background-color: var(--surface);
+}
+.herramientas {
+  margin: 18px 0;
+}
+.leyenda {
+  color: var(--muted);
+  font-size: 12px;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.leyenda span:before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  background: var(--verde);
+  border-radius: 50%;
+}
+.leyenda .propia:before {
+  background: var(--azul);
+}
+.leyenda .lleno:before {
+  background: var(--rojo);
+}
+.leyenda .curso:before {
+  background: var(--acento);
+}
+.leyenda .ocupado:before {
+  background: var(--muted);
+}
+.invertir {
+  transform: rotate(180deg);
+}
+.semana {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px;
+}
+.semana > button {
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--surface);
+  font: inherit;
+  text-transform: capitalize;
+  color: var(--muted);
+  padding: 10px 0;
+  cursor: pointer;
+}
+.semana > button b {
+  color: var(--texto);
+}
+.semana > button[aria-pressed='true'] {
+  border-color: var(--acento);
+  background: var(--acento-suave);
+}
+.columnas {
+  margin-top: 12px;
+}
+article,
+.sin {
+  margin-bottom: 12px;
+  border-radius: var(--radio);
+  border: 1px solid transparent;
+  text-align: center;
+  overflow: hidden;
+}
+article {
+  background: var(--surface);
+  box-shadow: var(--sombra);
+}
+.sin {
+  padding: 22px 0;
+  border: 1px dashed var(--borde-fuerte);
+  color: var(--muted);
+}
+article h2 {
+  margin: 0;
+  justify-content: center;
+  font-size: 15px;
+  background: var(--verde-bg);
+  color: var(--verde);
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+.detalle {
+  padding: 12px;
+}
+.detalle strong {
+  font-size: 20px;
+  letter-spacing: -0.5px;
+}
+.detalle p {
+  margin: 5px 0 12px;
+  overflow-wrap: anywhere;
+}
+small,
+.aforo,
+.estado {
+  font-size: 12px;
+  color: var(--muted);
+}
+.clase-progreso {
+  height: 4px;
+  margin: 6px 0 12px;
+}
+.detalle .btn {
+  width: 100%;
+}
+.elegir {
+  color: var(--verde);
+  border-color: var(--verde);
+}
+.reservada h2,
+.propia.btn {
+  background: var(--azul-bg);
+  color: var(--azul);
+}
+.pasada h2 {
+  color: var(--muted);
+  background: var(--gris-bg);
+}
+.pasada {
+  color: var(--muted);
+}
+.estado.lleno {
+  color: var(--rojo);
+}
+.estado.curso {
+  color: var(--ambar);
+}
+.elige {
+  margin: 14px 0 8px;
+  justify-content: space-between;
+}
+.plano {
+  padding: 10px 6px 14px;
+  background: var(--surface-2);
+  border-radius: 16px;
+}
+.coach {
+  width: fit-content;
+  background: var(--kpi-oscuro);
+  color: white;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 10px;
+  margin: 0 auto 10px;
+}
+.asientos {
+  justify-content: space-evenly;
+  align-items: flex-start;
+  margin: 5px auto 0;
+  gap: 3px;
+}
+.asientos button {
+  border: 1px solid var(--verde);
+  color: var(--verde);
+  background: var(--verde-bg);
+  font-size: 14px;
+  font-family: inherit;
+  font-weight: 600;
+  flex: 1;
+  max-width: 41px;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.curva button {
+  border-radius: 50%;
+}
+.asientos button:disabled {
+  background: var(--gris-bg);
+  color: var(--muted);
+  border-color: transparent;
+  cursor: default;
+  text-decoration: line-through;
+}
+.asientos [aria-pressed='true'] {
+  background: var(--acento);
+  color: #101828;
+  border-color: var(--texto);
+}
+.clave {
+  justify-content: center;
+  margin: 10px 0 15px;
+}
+.mis-reservas-form {
+  grid-template-columns: 1fr 1fr;
+}
+.mis-reservas-form button {
+  grid-column: 1/-1;
+}
+@media (hover: hover) {
+  .elegir:hover {
+    background: var(--verde-bg);
+    color: var(--verde);
+  }
+  .asientos button:enabled:hover,
+  .semana > button:hover {
+    border-color: var(--acento);
+    outline: 1px solid var(--acento);
+  }
+}
+@media (max-width: 1080px) {
+  main {
+    max-width: 760px;
+    width: 94%;
+    margin-top: 18px;
+  }
+  .columnas {
+    display: block;
+  }
+  .columnas section {
+    display: none;
+  }
+  .columnas .elegido {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+  }
+  .semana {
+    gap: 4px;
+  }
+  .semana > button {
+    font-size: 12px;
+  }
+  .semana > button b {
+    display: block;
+    font-size: 16px;
+  }
+  .leyenda {
+    gap: 10px;
+    font-size: 11px;
+  }
+  .cab select {
+    width: 100%;
+  }
+  .herramientas {
+    gap: 14px;
+  }
+  h1 {
+    font-size: 23px;
+  }
+}
+@media (max-width: 480px) {
+  .columnas .elegido {
+    display: block;
+  }
+  .detalle {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    text-align: left;
+    gap: 6px 16px;
+  }
+  .detalle p {
+    margin: 0;
+  }
+  .detalle .btn,
+  .estado {
+    grid-column: 2;
+    grid-row: 2/4;
+  }
+  .detalle .clase-progreso {
+    display: none;
+  }
+  .mis-reservas-form {
+    grid-template-columns: 1fr;
+  }
+  .rango {
+    gap: 5px;
+  }
+}
+
+.detalle strong {
+  margin-right: 6px;
+}
+.inicio {
+  width: auto;
+  padding: 6px 10px;
+  border-color: var(--muted);
+  font-size: 13px;
+  margin-right: auto;
+}
+article.iniciada:not(.pasada) h2 {
+  color: var(--ambar);
+  background: var(--ambar-bg);
+}
+@media (min-width: 1081px) {
+  .elegido article {
+    box-shadow:
+      var(--sombra),
+      0 0 0 1px var(--acento);
+  }
+}
+@media (max-width: 480px) {
+  .inicio {
+    display: none;
+  }
+  .detalle small {
+    text-align: right;
+  }
+  .aforo {
+    justify-content: flex-start;
+  }
+  .aforo span {
+    gap: 4px;
+  }
+}

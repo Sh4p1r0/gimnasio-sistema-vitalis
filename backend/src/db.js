@@ -1,4 +1,4 @@
-const Database = require('better-sqlite3');
+const { DatabaseSync } = require('node:sqlite');
 const bcrypt = require('bcryptjs');
 
 const ESQUEMA = `
@@ -109,10 +109,48 @@ CREATE INDEX IF NOT EXISTS idx_pagos_fecha ON pagos(fecha);
 `;
 
 function crearBd(archivo = ':memory:') {
-  const db = new Database(archivo);
-  db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
+  const db = new DatabaseSync(archivo);
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = (sql) => {
+    const stmt = originalPrepare(sql);
+    stmt.setAllowUnknownNamedParameters(true);
+    return stmt;
+  };
+  db.transaction = (fn) => {
+    const runWith = (mode) => (...args) => {
+      db.exec(mode ? `BEGIN ${mode}` : 'BEGIN');
+      try {
+        const result = fn(...args);
+        db.exec('COMMIT');
+        return result;
+      } catch (err) {
+        try {
+          db.exec('ROLLBACK');
+        } catch (_) {}
+        throw err;
+      }
+    };
+    const wrapped = runWith('');
+    wrapped.deferred = runWith('DEFERRED');
+    wrapped.immediate = runWith('IMMEDIATE');
+    wrapped.exclusive = runWith('EXCLUSIVE');
+    return wrapped;
+  };
   db.exec(ESQUEMA);
+  db.transaction(() => {
+    if (!db.prepare("PRAGMA table_info(reservas_clases)").all().some(c => c.name === 'lugar')) {
+      db.exec(`ALTER TABLE reservas_clases ADD COLUMN lugar INTEGER CHECK(lugar BETWEEN 1 AND 20);
+        WITH numeradas AS MATERIALIZED (
+          SELECT id, ROW_NUMBER() OVER (PARTITION BY clase_id ORDER BY id) AS n
+          FROM reservas_clases WHERE estado='reservada'
+        )
+        UPDATE reservas_clases SET lugar=(SELECT n FROM numeradas WHERE numeradas.id=reservas_clases.id)
+        WHERE estado='reservada';`);
+    }
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS reserva_lugar_activo
+      ON reservas_clases(clase_id,lugar) WHERE estado='reservada'`);
+  }).immediate();
   sembrarBasicos(db);
   return db;
 }

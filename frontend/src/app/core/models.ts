@@ -23,13 +23,15 @@ export interface Ingresos { desde: string; hasta: string; agrupar: string; total
 export interface Vencimientos { dias: number; por_vencer: PorVencer[]; vencidos: { id: number; codigo: string; dni: string; nombres: string; apellidos: string; telefono: string | null; vencio_el: string }[]; }
 
 export interface Clase {
+  ocupados?: number[];
   id: number; nombre: string; tipo: string; fecha: string; hora: string; duracion_min: number;
   sala: string; cupo: number; instructor: string | null; activa: number; reservados: number;
   cupos_disponibles: number; llena: boolean; creado_en?: string;
 }
 export interface ReservaClase {
+  lugar: number;
   id?: number; reserva_id?: number; clase_id: number; socio_id?: number; estado: 'reservada' | 'cancelada';
   nombre?: string; tipo?: string; fecha: string; hora: string; duracion_min: number; sala: string;
   instructor?: string | null; dni?: string; codigo?: string; nombres?: string; apellidos?: string; puede_cancelar?: boolean;
 }
-export interface FilaReservaClase { id: number; estado: string; creado_en: string; fecha: string; hora: string; codigo: string; dni: string; nombres: string; apellidos: string; puede_cancelar: boolean; }
+export interface FilaReservaClase { lugar: number; id: number; estado: string; creado_en: string; fecha: string; hora: string; codigo: string; dni: string; nombres: string; apellidos: string; puede_cancelar: boolean; }

@@ -65,7 +65,7 @@ export class ApiService {
   portalClases(f: { desde?: string; hasta?: string } = {}) {
     return this.http.get<Clase[]>(`${B}/portal-clases`, { params: params({ desde: f.desde, hasta: f.hasta }) });
   }
-  portalReservarClase(id: number, d: { dni: string; codigo: string }) {
+  portalReservarClase(id: number, d: { lugar: number; dni: string; codigo: string }) {
     return this.http.post<{ mensaje: string; reserva_id: number; clase: string; fecha: string; hora: string }>(`${B}/portal-clases/${id}/reservas`, d);
   }
   portalMisReservas(dni: string, codigo: string) {

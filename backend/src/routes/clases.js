@@ -1,3 +1,4 @@
+const { asignarLugar } = require('../lugares');
 const { Router } = require('express');
 const { permitir } = require('../middleware/auth');
 const { err, ahora, hoy, requerido, validarDni, validarFecha } = require('../util');
@@ -84,6 +85,8 @@ module.exports = (db) => {
     validarClase(b);
     const reservados = db.prepare("SELECT COUNT(*) n FROM reservas_clases WHERE clase_id = ? AND estado = 'reservada'").get(id).n;
     if (Number(b.cupo) < reservados) throw err(409, `No puedes reducir el cupo por debajo de las ${reservados} reservas existentes.`);
+    if (db.prepare("SELECT 1 FROM reservas_clases WHERE clase_id=? AND estado='reservada' AND lugar>?").get(id, Number(b.cupo)))
+      throw err(409, 'Hay lugares reservados por encima del nuevo aforo.');
     if (hayCruce(db, b, id)) throw err(409, 'La sala ya tiene otra clase programada en ese horario.');
     db.prepare(`UPDATE clases_grupales SET nombre=?, tipo=?, fecha=?, hora=?, duracion_min=?, sala=?, cupo=?, instructor=?, activa=? WHERE id=?`)
       .run(String(b.nombre).trim(), String(b.tipo || b.nombre).trim(), b.fecha, b.hora, Number(b.duracion_min), b.sala, Number(b.cupo), String(b.instructor || '').trim() || null, b.activa === 0 ? 0 : 1, id);
@@ -94,7 +97,7 @@ module.exports = (db) => {
   r.get('/:id/reservas', ROLES_GESTION, (req, res) => {
     const clase = db.prepare('SELECT id FROM clases_grupales WHERE id = ?').get(req.params.id);
     if (!clase) throw err(404, 'Clase no encontrada.');
-    const filas = db.prepare(`SELECT r.id, r.estado, r.creado_en, c.fecha, c.hora, s.codigo, s.dni, s.nombres, s.apellidos
+    const filas = db.prepare(`SELECT r.id, r.lugar, r.estado, r.creado_en, c.fecha, c.hora, s.codigo, s.dni, s.nombres, s.apellidos
       FROM reservas_clases r JOIN socios s ON s.id = r.socio_id JOIN clases_grupales c ON c.id = r.clase_id
       WHERE r.clase_id = ? AND r.estado = 'reservada' ORDER BY s.apellidos, s.nombres`).all(req.params.id);
     res.json(filas.map((f) => ({ ...f, puede_cancelar: fechaHoraLima(f.fecha, f.hora).getTime() - Date.now() >= 2 * 60 * 60 * 1000 })));
@@ -116,8 +119,7 @@ module.exports = (db) => {
     const insertar = db.transaction(() => {
       const existente = db.prepare("SELECT id, estado FROM reservas_clases WHERE clase_id = ? AND socio_id = ?").get(clase.id, socio.id);
       if (existente?.estado === 'reservada') throw err(409, 'Ya tienes una reserva para esta clase.');
-      const cantidad = db.prepare("SELECT COUNT(*) n FROM reservas_clases WHERE clase_id = ? AND estado = 'reservada'").get(clase.id).n;
-      if (cantidad >= clase.cupo) throw err(409, 'La clase ya está llena.');
+      const lugar = asignarLugar(db, clase.id, req.body.lugar);
       const inicio = fechaHoraLima(clase.fecha, clase.hora).getTime();
       const fin = inicio + Number(clase.duracion_min) * 60000;
       const otras = db.prepare(`SELECT c.fecha, c.hora, c.duracion_min FROM reservas_clases r
@@ -131,21 +133,21 @@ module.exports = (db) => {
       if (solapa) throw err(409, 'Ya tienes otra clase reservada en ese horario.');
       let reservaId;
       if (existente) {
-        db.prepare("UPDATE reservas_clases SET estado='reservada', creado_en=? WHERE id=?").run(ahora(), existente.id);
+        db.prepare("UPDATE reservas_clases SET estado='reservada', lugar=?, creado_en=? WHERE id=?").run(lugar, ahora(), existente.id);
         reservaId = existente.id;
       } else {
-        reservaId = db.prepare("INSERT INTO reservas_clases (clase_id, socio_id, estado, creado_en) VALUES (?, ?, 'reservada', ?)")
-          .run(clase.id, socio.id, ahora()).lastInsertRowid;
+        reservaId = db.prepare("INSERT INTO reservas_clases (clase_id,socio_id,estado,lugar,creado_en) VALUES (?,?,'reservada',?,?)")
+          .run(clase.id, socio.id, lugar, ahora()).lastInsertRowid;
       }
       const programado = textoLima(new Date(fechaHoraLima(clase.fecha, clase.hora).getTime() - 60 * 60 * 1000));
       const mensaje = `Recuerda tu clase ${clase.nombre} a las ${clase.hora} en ${clase.sala}.`;
       db.prepare(`INSERT INTO recordatorios_clase (reserva_id,socio_id,clase_id,programado_para,mensaje,estado,creado_en)
         VALUES (?,?,?,?,?,'simulado',?) ON CONFLICT(reserva_id) DO UPDATE SET programado_para=excluded.programado_para,mensaje=excluded.mensaje,estado='simulado',creado_en=excluded.creado_en`)
         .run(reservaId, socio.id, clase.id, programado, mensaje, ahora());
-      return { id: reservaId, programado };
+      return { id: reservaId, lugar, programado };
     });
     const resultado = insertar.immediate();
-    res.status(201).json({ mensaje: 'Reserva confirmada. El recordatorio quedó registrado como simulación.', reserva_id: Number(resultado.id), clase: clase.nombre, fecha: clase.fecha, hora: clase.hora, recordatorio: { programado_para: resultado.programado, estado: 'simulado' } });
+    res.status(201).json({ lugar: resultado.lugar, mensaje: "Reserva confirmada. Lugar " + resultado.lugar + ".", reserva_id: Number(resultado.id), clase: clase.nombre, fecha: clase.fecha, hora: clase.hora, recordatorio: { programado_para: resultado.programado, estado: 'simulado' } });
   });
 
   // El socio consulta sus reservas con sus credenciales de carné.
@@ -153,7 +155,7 @@ module.exports = (db) => {
     requerido(req.query, ['dni', 'codigo']); validarDni(req.query.dni);
     const socio = db.prepare('SELECT id FROM socios WHERE dni = ? AND codigo = ? AND estado = \'activo\'').get(String(req.query.dni), String(req.query.codigo).trim());
     if (!socio) throw err(401, 'No se pudo validar el DNI y el código de carné.');
-    const filas = db.prepare(`SELECT r.id AS reserva_id, r.estado, c.id AS clase_id, c.nombre, c.tipo, c.fecha,
+    const filas = db.prepare(`SELECT r.id AS reserva_id, r.lugar, r.estado, c.id AS clase_id, c.nombre, c.tipo, c.fecha,
         c.hora, c.duracion_min, c.sala, c.instructor
       FROM reservas_clases r JOIN clases_grupales c ON c.id = r.clase_id
       WHERE r.socio_id = ? AND r.estado = 'reservada' AND c.fecha >= ?

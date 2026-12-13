@@ -10,7 +10,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const peticion = token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
   return next(peticion).pipe(
     catchError((e) => {
-      if (e.status === 401 && !req.url.endsWith('/auth/login')) auth.logout();
+      if (e.status === 401 && !req.url.endsWith('/auth/login') && !req.url.startsWith('/api/portal-clases')) auth.logout();
       return throwError(() => e);
     }),
   );
